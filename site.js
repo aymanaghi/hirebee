@@ -15,7 +15,14 @@
   document.querySelectorAll('[data-owner]').forEach(function (el) { el.textContent = C.owner || ''; });
   document.querySelectorAll('[data-updated]').forEach(function (el) { el.textContent = C.updated || ''; });
   document.querySelectorAll('[data-email]').forEach(function (el) {
-    if (!C.contactEmail) { el.textContent = '(email coming soon)'; return; }
+    if (!C.contactEmail) {
+      el.textContent = location.pathname.endsWith('/contact.html') ? 'Email coming soon' : 'Contact';
+      if (el.tagName === 'A') {
+        if (location.pathname.endsWith('/contact.html')) el.removeAttribute('href');
+        else el.href = 'contact.html';
+      }
+      return;
+    }
     el.textContent = C.contactEmail;
     if (el.tagName === 'A') el.href = 'mailto:' + C.contactEmail;
   });
@@ -30,7 +37,7 @@
   var missing = [];
   if (!bot) missing.push('botUsername');
   if (!C.contactEmail) missing.push('contactEmail');
-  if (missing.length) {
+  if (missing.length && new URLSearchParams(location.search).get('setup') === '1') {
     var b = document.createElement('div');
     b.className = 'setup';
     b.textContent = 'Setup: fill in ' + missing.join(' and ') + ' in config.js before sharing this site.';

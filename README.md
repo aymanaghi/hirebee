@@ -27,6 +27,12 @@ and keeps track of every application.
 
 <br>
 
+## Development status — Phase 1
+
+The public website is being connected to real job discovery. The new server-side Python collector supports **Jobicy and Remotive** and produces the existing website's `jobs.json` format with an explicit version, eligibility evidence, and expiry. See [Phase 1 setup](docs/phase-1.md) to run tests, preview a live scan and opt into publication.
+
+The checked-in initial feed is deliberately empty until a successful live scan. The Telegram bot, CV generation, payment verification and application tracking are not implemented or independently verified in this website repository. The app screenshots and plans below describe the product vision, not a confirmed production backend.
+
 ## How it works
 
 Three steps, all inside Telegram. No new app to install.
@@ -84,11 +90,13 @@ Not happy? You get a full refund within 7 days of paying, as long as you've tail
 
 ## Browse jobs
 
-The [Jobs page](https://aymanaghi.github.io/hirebee/jobs.html) lists jobs open to people in Lebanon, updated after every scan: search, filter by Lebanon, Remote, Gulf or field, and tap **Tailor my CV** to open HireBee on that job. Every job links to its original posting and names its source.
+The [Jobs page](https://aymanaghi.github.io/hirebee/jobs.html) displays recent listings from successful scans, including search and filters. Each result names and links to the source. Worldwide or Lebanon eligibility is source-reported; applicants should confirm all restrictions with the employer. Fresh public listings link directly to the source and do not require Telegram or payment. Per-job tailoring will be enabled once the bot can resolve the normalized IDs.
 
 **Hiring?** Employers post jobs for free: open [@HireBeee_bot](https://t.me/HireBeee_bot?start=post) and follow the steps. Every post is checked before it goes up.
 
-## Where the jobs come from
+## Planned job sources
+
+Phase 1 implements Jobicy and Remotive only; additional sources listed below are planned, subject to permission and integration testing.
 
 - **Remote jobs:** RemoteOK, Remotive, Himalayas, We Work Remotely, Jobicy, Working Nomads and Arbeitnow, in every field, keeping only jobs open to people in Lebanon.
 - **Jobs in Lebanon:** NGO and UN jobs from ReliefWeb, company careers pages, jobs Lebanese employers post on HireBee, and Lebanese job channels on Telegram that agreed to share their posts.
@@ -125,7 +133,11 @@ hirebee/
 ├── config.js           Settings: bot username, contact details, prices, wallet address
 ├── site.js             Fills every page from config.js
 ├── jobs.js             Shows jobs.json on the Jobs page and the home page
-├── jobs.json           The job list, written by the HireBee bot after every scan
+├── jobs.json           Public, versioned job snapshot (initially empty)
+├── scripts/ingest_jobs.py  Python ingestion CLI
+├── tests/              Offline Python and JavaScript tests
+├── docs/phase-1.md      Scan and publication instructions
+├── .github/workflows/  CI and opt-in refresh
 ├── style.css           All styles, light theme
 ├── favicon.svg         Icons and the link preview card
 ├── favicon-32.png
@@ -155,7 +167,7 @@ hirebee/
 > [!WARNING]
 > Everything in this repository is public. Never put a private key, recovery phrase, bot token or API key here.
 
-Until `botUsername` and `contactEmail` are set, a red reminder bar shows at the top of every page.
+Append `?setup=1` to a page URL to show missing configuration reminders. Please set a monitored contact email before launch.
 
 **2. GitHub Pages.** Settings → Pages → Build and deployment: Source "Deploy from a branch", branch `main`, folder `/ (root)`, Save. The site goes live at `https://aymanaghi.github.io/hirebee/` after a minute or two. Every new commit updates it.
 
@@ -167,9 +179,7 @@ WEBSITE_CHECKOUT_URL=https://aymanaghi.github.io/hirebee/pay.html
 
 The bot adds each user's order code to that link (`?code=…&plan=…`).
 
-**4. Jobs page.** The bot commits `jobs.json` here after each scan once `GITHUB_TOKEN` is set in its `.env`
-(a fine-grained token for this repository only, with Contents: Read and write). Until then the Jobs page says the
-first jobs are on their way, and the home page hides its Latest jobs section.
+**4. Jobs page.** Run `python scripts/ingest_jobs.py --dry-run` to preview a scan or `python scripts/ingest_jobs.py` to create the website feed. See [Phase 1 setup](docs/phase-1.md) for publication and scheduling. Do not have the legacy bot write a conflicting feed until its schema and job IDs are integrated.
 
 **5. Moving to your own domain.** Each page's `<head>` points `og:image` to `https://aymanaghi.github.io/hirebee/og-share.png`. Change that line in every page, and add a `CNAME` file with the domain.
 

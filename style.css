@@ -196,3 +196,7 @@ nav.links a[aria-current="page"] { color: var(--text); font-weight: 800; text-de
 .pill.p { background: #F1EAFE; color: #5B21B6; }
 @media (max-width: 600px) { .seg button { padding: 0 8px; font-size: 13px; } }
 .seg button { white-space: nowrap; }
+
+/* Phase 1 feed states, using the existing HireBee palette. */
+.preview-label { margin: 0 0 8px; color: var(--muted); font-size: 11px; font-weight: 700; }
+#retry { margin-top: 12px; }

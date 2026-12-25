@@ -1,0 +1,60 @@
+name: Refresh jobs
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to main (requires repository opt-in and token)
+        type: boolean
+        default: false
+  schedule:
+    # Twice a day; Remotive recommends no more than four requests daily.
+    - cron: '17 6,18 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: hirebee-job-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    # Scheduled scans are opt-in. Manual scans produce a reviewable artifact by default.
+    if: github.event_name == 'workflow_dispatch' || vars.HIREBEE_PUBLISH_JOBS == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m unittest discover -s tests -v
+      - run: node --test tests/jobs.test.cjs
+      - name: Fetch and normalize public listings
+        run: python scripts/ingest_jobs.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jobs-snapshot
+          path: jobs.json
+          retention-days: 7
+          if-no-files-found: error
+      # GITHUB_TOKEN pushes do not trigger branch-based GitHub Pages builds.
+      # Explicitly opt in with a repository-scoped Contents: write token.
+      - name: Publish job snapshot
+        if: github.ref == 'refs/heads/main' && vars.HIREBEE_PUBLISH_JOBS == 'true' && (github.event_name == 'schedule' || inputs.publish)
+        env:
+          GH_TOKEN: ${{ secrets.HIREBEE_PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Configure HIREBEE_PUBLISH_TOKEN before enabling publication."
+            exit 1
+          fi
+          git config user.name "hirebee-refresh"
+          git config user.email "hirebee-refresh@users.noreply.github.com"
+          git add -- jobs.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "chore: refresh public job listings"
+          gh auth setup-git
+          git push origin HEAD:main

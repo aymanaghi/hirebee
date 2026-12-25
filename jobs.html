@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jobs you can apply to from Lebanon · HireBee</title>
-<meta name="description" content="Remote jobs open to people in Lebanon and jobs inside Lebanon, updated every few hours. Tailor your CV to any of them in one tap.">
+<meta name="description" content="Discover recent remote vacancies sourced from public job boards. Check employer eligibility before applying.">
 <meta property="og:title" content="Jobs you can apply to from Lebanon · HireBee">
 <meta property="og:description" content="Remote jobs open to Lebanon and jobs in Lebanon, updated every few hours.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -31,9 +31,9 @@
 
 <main id="main">
 <div class="jobs-head"><div class="wrap">
-  <span class="eyebrow">🇱🇧 Updated every few hours</span>
+  <span class="eyebrow">🇱🇧 Remote job discovery</span>
   <h1>Jobs you can apply to <em>from Lebanon.</em></h1>
-  <p class="lead" id="jobs-summary">Loading jobs…</p>
+  <p class="lead" id="jobs-summary" aria-live="polite">Loading jobs…</p>
 </div></div>
 
 <div class="wrap jobs-layout">
@@ -41,7 +41,7 @@
     <form class="jobs-tools" role="search" onsubmit="return false">
       <label class="search"><span class="sr">Search jobs</span>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input id="q" type="search" placeholder="Title, company or skill" autocomplete="off">
+        <input id="q" type="search" placeholder="Title, company or field" autocomplete="off">
       </label>
       <div class="seg" role="group" aria-label="Where">
         <button type="button" data-where="all" aria-pressed="true">All</button>
@@ -56,9 +56,10 @@
     <p class="count" id="count" aria-live="polite"></p>
     <ol class="job-list" id="list"></ol>
     <div class="more"><button class="btn line" id="more" type="button" hidden>Show more jobs</button></div>
-    <div class="empty card" id="empty" hidden>
+    <div class="empty card" id="empty" role="status" hidden>
       <h3 id="empty-title">No jobs match that search</h3>
       <p id="empty-text">Try another word, or clear the filters.</p>
+      <button class="btn line small" id="retry" type="button" hidden>Refresh feed</button>
     </div>
   </div>
 
@@ -66,26 +67,26 @@
     <div class="card side-cta">
       <div class="icon">🎯</div>
       <h3>Tailor your CV to any of these</h3>
-      <p>Tap <b>Tailor my CV</b> on a job: HireBee opens in Telegram and rewrites your CV and cover letter for it. 3 free.</p>
+      <p>Browse jobs freely and open the original listing to apply. CV tailoring is planned in the Telegram app.</p>
       <a class="btn yellow block" data-bot="" href="#">Open HireBee</a>
     </div>
     <div class="card side-cta">
       <div class="icon">🔔</div>
       <h3>Get matched automatically</h3>
-      <p>With Pro, HireBee scores every new job against your CV and sends you only the ones that fit.</p>
+      <p>Personalized job matching and notifications are planned for HireBee Pro.</p>
       <a class="btn line block" href="index.html#pricing">See plans</a>
     </div>
     <div class="card side-cta">
       <div class="icon">💼</div>
       <h3>Hiring in Lebanon?</h3>
-      <p>Post your job free. HireBee matches it with people whose CV fits and lists it here.</p>
-      <a class="btn line block" data-bot="post" href="#">Post a job free</a>
+      <p>Employer submissions and matching are planned. Contact HireBee in Telegram for updates.</p>
+      <a class="btn line block" data-bot="" href="#">Contact HireBee</a>
     </div>
   </aside>
 </div>
 
 <section style="padding-top:24px"><div class="wrap">
-  <p class="attribution" id="attribution">Each job links to its original posting and names where it came from. HireBee isn't the employer: always apply through the original posting.</p>
+  <p class="attribution" id="attribution">Listings credit and link to their source, Jobicy or Remotive. Worldwide or Lebanon availability is reported by the source, not independently verified. Confirm country, citizenship or work authorization, timezone, pay and current status with the employer before applying. HireBee is not the employer; never pay to apply.</p>
 </div></section>
 </main>
 

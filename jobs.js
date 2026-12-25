@@ -65,12 +65,13 @@
   }
   function card(j, bot, now) {
     var url = safeUrl(j.u);
+    var sourceUrl = safeUrl(j.source_url) || url;
     // Ingested IDs are not known to the separate Telegram bot yet.
     var tailor = j.tailor_ready === true && /^[A-Za-z0-9_]+$/.test(bot) ?
       'https://t.me/' + bot + '?start=job_' + encodeURIComponent(j.id) : '';
     var where = j.lb ? '<span class="pill b">In Lebanon</span>' :
       j.g ? '<span class="pill p">Gulf · relocation</span>' :
-      '<span class="pill g">' + (j.eligibility === 'lebanon' ? 'Lebanon listed' : 'Worldwide listed') + '</span>';
+      '<span class="pill g">' + (j.eligibility === 'lebanon' ? 'Lebanon compatible (source)' : 'Worldwide listed') + '</span>';
     var fresh = now - j.d < 86400 ? '<span class="pill">New</span>' : '';
     var type = typeof j.employment_type === 'string' && j.employment_type ?
       '<span class="pill n">' + esc(j.employment_type) + '</span>' : '';
@@ -79,7 +80,7 @@
     return '<li class="job"><div class="job-body"><h3>' + title + '</h3>' +
       '<p class="job-meta">' + esc(j.c) + ' · ' + esc(j.l) + salary + '</p>' +
       '<p class="job-tags">' + where + fresh + '<span class="pill n">' + esc(j.f) + '</span>' + type + '</p>' +
-      '<p class="job-src">via ' + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(j.s) + '</a>' : esc(j.s)) +
+      '<p class="job-src">via ' + (sourceUrl ? '<a href="' + esc(sourceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(j.s) + '</a>' : esc(j.s)) +
       ' · ' + ago(j.d, now) + (j.r ? ' · Location reported by source' : '') + '</p></div>' +
       '<div class="job-actions">' +
       (tailor ? '<a class="btn yellow small" href="' + esc(tailor) + '">Tailor my CV</a>' : '') +

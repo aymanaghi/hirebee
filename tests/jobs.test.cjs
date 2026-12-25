@@ -46,3 +46,10 @@ test('URL and date checks', () => {
   assert.equal(safeUrl('https://jobicy.com\\evil.com'),'');
   assert.equal(ago(null,now),'date unavailable');
 });
+test('Himalayas card has separate original apply and attributed source links', () => {
+  const html = card({...job, s:'Himalayas', u:'https://example.com/apply',
+    source_url:'https://himalayas.app/companies/fixture/jobs/sample', eligibility:'lebanon'}, 'HireBeee_bot', now);
+  assert.match(html,/href="https:\/\/example.com\/apply"/);
+  assert.match(html,/href="https:\/\/himalayas.app\/companies\/fixture\/jobs\/sample"[^>]*>Himalayas/);
+  assert.match(html,/Lebanon compatible \(source\)/);
+});

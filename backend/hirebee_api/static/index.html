@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HireBee · Candidate Workspace</title>
+  <link rel="stylesheet" href="/workspace-static/workspace.css">
+  <script defer src="/workspace-static/workspace.js"></script>
+</head>
+<body>
+  <header><div class="brand"><span class="mark" aria-hidden="true">⬡</span> HireBee<span class="subtitle"> / Candidate workspace</span></div><button id="logout" hidden>Sign out</button></header>
+  <main>
+    <section class="panel" id="login">
+      <h1>Your remote job workspace</h1>
+      <p>Sign in with your private HireBee candidate token.</p>
+      <form id="login-form"><label>Candidate token<input id="token" type="password" autocomplete="off" required placeholder="hb_…"></label><button class="primary">Open workspace</button></form>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+    <div id="workspace" hidden>
+      <section class="intro"><h1>Find your next move.</h1><p>Review current listings, save your experience, and prepare evidence-based application drafts.</p></section>
+      <div class="layout">
+        <section class="panel jobs"><h2>Jobs</h2>
+          <form id="search-form"><label>Search listings<input id="search" type="search" maxlength="100" placeholder="Role, company, field"></label><button>Search</button></form>
+          <p id="job-count" class="muted"></p><div id="jobs"></div>
+          <div class="actions"><button id="prev">Previous</button><button id="next">Next</button></div>
+        </section>
+        <div class="right">
+          <section class="panel">
+            <h2>My experience</h2>
+            <p class="muted">Extract a CV locally, then edit the text into up to 30 short, truthful facts (one per line). Remove names, contact details, and sensitive information.</p>
+            <label>CV file (PDF, DOCX, TXT; 2 MB max)<input id="cv" type="file" accept=".pdf,.docx,.txt"></label><button id="extract">Extract text</button>
+            <label>Reviewed facts<textarea id="facts" rows="8" placeholder="Built Python scripts for data automation.&#10;Managed hotel operations for one year."></textarea></label>
+            <div class="actions"><button class="primary" id="save">Save facts</button><button id="erase">Delete saved facts</button></div>
+          </section>
+          <section class="panel">
+            <h2>AI application assistant</h2><p id="selected" class="muted">Select a current listing first.</p>
+            <a id="open-job" hidden target="_blank" rel="noopener noreferrer">Read original listing ↗</a>
+            <label>Job description<textarea id="description" rows="6" maxlength="12000" placeholder="Paste the requirements from the original job listing."></textarea></label>
+            <label class="check"><input id="consent" type="checkbox"> I consent to sending my reviewed facts and this job description to OpenAI for this request.</label>
+            <p class="muted">AI-generated drafts may be wrong. Check every claim and employer eligibility; nothing is sent to employers automatically.</p>
+            <div class="actions"><button id="match" class="primary">Review match</button><button id="tailor">Draft CV &amp; cover letter</button></div>
+            <div id="result" aria-live="polite"></div>
+          </section>
+          <section class="panel account"><h2>Account</h2><p class="muted">Delete this account and its saved facts. This revokes your token.</p><button id="delete-account">Delete account</button></section>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer>HireBee · Built for remote work from Lebanon.</footer>
+</body>
+</html>

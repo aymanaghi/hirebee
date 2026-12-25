@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: hirebee
+      POSTGRES_USER: hirebee
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a private password in .env}
+    volumes:
+      - hirebee-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hirebee -d hirebee"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  api:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8080:8000"
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: hirebee
+      PGUSER: hirebee
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set a private password in .env}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
+      ACCOUNT_AI_DAILY_LIMIT: ${ACCOUNT_AI_DAILY_LIMIT:-5}
+      GLOBAL_AI_DAILY_LIMIT: ${GLOBAL_AI_DAILY_LIMIT:-100}
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  hirebee-db:

@@ -29,7 +29,7 @@ and keeps track of every application.
 
 ## Development status — Phase 1
 
-The public website is being connected to real job discovery. The new server-side Python collector supports **Jobicy and Remotive** and produces the existing website's `jobs.json` format with an explicit version, eligibility evidence, and expiry. See [Phase 1 setup](docs/phase-1.md) to run tests, preview a live scan and opt into publication.
+The public website is being connected to real job discovery. The new server-side Python collector supports **Jobicy, Remotive and Himalayas** and produces the existing website's `jobs.json` format with an explicit version, eligibility evidence, and expiry. See [Phase 1 setup](docs/phase-1.md) to run tests, preview a live scan and opt into publication.
 
 The checked-in initial feed is deliberately empty until a successful live scan. The Telegram bot, CV generation, payment verification and application tracking are not implemented or independently verified in this website repository. The app screenshots and plans below describe the product vision, not a confirmed production backend.
 
@@ -96,7 +96,7 @@ The [Jobs page](https://aymanaghi.github.io/hirebee/jobs.html) displays recent l
 
 ## Planned job sources
 
-Phase 1 implements Jobicy and Remotive only; additional sources listed below are planned, subject to permission and integration testing.
+Phase 1 implements Jobicy, Remotive and Himalayas; additional sources listed below are planned, subject to permission and integration testing.
 
 - **Remote jobs:** RemoteOK, Remotive, Himalayas, We Work Remotely, Jobicy, Working Nomads and Arbeitnow, in every field, keeping only jobs open to people in Lebanon.
 - **Jobs in Lebanon:** NGO and UN jobs from ReliefWeb, company careers pages, jobs Lebanese employers post on HireBee, and Lebanese job channels on Telegram that agreed to share their posts.

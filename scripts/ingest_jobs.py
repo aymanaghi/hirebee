@@ -25,10 +25,11 @@ DAY = 86400
 FEED_TTL = 2 * DAY
 MAX_AGE = 14 * DAY
 JOBICY_MAX_AGE = 7 * DAY
-SOURCES = ("Jobicy", "Remotive")
+SOURCES = ("Jobicy", "Remotive", "Himalayas")
 ROOT = Path(__file__).resolve().parents[1]
 JOBICY = "https://jobicy.com/api/jobs"
 REMOTIVE = "https://remotive.com/api/remote-jobs"
+HIMALAYAS = "https://himalayas.app/jobs/api/search"
 MAX_BYTES = 20 * 1024 * 1024
 
 
@@ -61,7 +62,7 @@ def safe_source_url(value, source):
     """Preserve the provider's listing URL, but reject other hosts/protocols."""
     if not isinstance(value, str) or len(value) > 2048 or "\\" in value or any(c.isspace() for c in value):
         return None
-    domain = {"Jobicy": "jobicy.com", "Remotive": "remotive.com"}[source]
+    domain = {"Jobicy": "jobicy.com", "Remotive": "remotive.com", "Himalayas": "himalayas.app"}[source]
     try:
         parts = urlsplit(value)
         if (parts.scheme == "https" and parts.hostname in {domain, "www." + domain}
@@ -90,38 +91,96 @@ BLOCKED_TEXT = re.compile(
     r"|\blebanon\s+(?:excluded|only excluded|not eligible)\b"
     r"|\b(?:u\.?s\.?a?\.?|united states|uk|united kingdom|eu|europe|canada|australia)"
     r"\s*(?:[- ]based)?\s+only\b"
-    r"|\b(?:must|need to|required to)\s+(?:currently\s+)?(?:be based|reside|live)\s+in\b"
-    r"|\b(?:application fee|upfront fee|pay to apply|pay an application fee)\b",
+    r"|\b(?:must|need to|required to)\s+(?:currently\s+)?(?:be based|reside|live)\s+in\s+(?!\s|lebanon\b)"
+    r"|\b(?:pay (?:an? |the )?(?:application|upfront) fee|pay to apply|application fee (?:required|applies)|upfront fee (?:required|applies))\b",
     re.I,
 )
 
 
-def normalize(raw, source, now):
-    if not isinstance(raw, dict):
+def https_application_url(value):
+    """Himalayas requires its applicationLink unchanged; accept HTTPS only."""
+    if not isinstance(value, str) or not value or len(value) > 2048 or "\\" in value or any(c.isspace() for c in value):
         return None
+    try:
+        parts = urlsplit(value)
+        if parts.scheme == "https" and parts.hostname and not parts.username and not parts.password and parts.port in {None, 443}:
+            return value
+    except ValueError:
+        pass
+    return None
+
+
+def himalayas_location(raw):
+    """Validate country and standard timezone rather than assuming all EMEA jobs."""
+    locations = raw.get("locationRestrictions")
+    zones = raw.get("timezoneRestrictions")
+    if not isinstance(locations, list) or not isinstance(zones, list):
+        return None, "", "missing_location_metadata"
+    if any(not isinstance(x, str) for x in locations):
+        return None, "", "unrecognized_location_metadata"
+    if locations and not any(x.casefold().strip() in {"lebanon", "lb"} for x in locations):
+        return None, "", "location_not_confirmed"
+    # Lebanon's standard offset is UTC+2; summer offset and schedule still need employer confirmation.
+    if zones and not any((isinstance(z, (int, float)) and not isinstance(z, bool) and z == 2)
+                         or (isinstance(z, str) and z.strip().upper() in {"UTC+2", "UTC+02:00", "+2", "+02:00", "2"})
+                         for z in zones):
+        return None, "", "timezone_not_compatible"
+    if locations:
+        return "lebanon", "Lebanon listed" + (" · timezone restrictions" if zones else ""), None
+    if zones:
+        return "lebanon", "Worldwide · timezone compatible with Lebanon", None
+    return "worldwide", "Worldwide", None
+
+
+def normalize_with_reason(raw, source, now):
+    if not isinstance(raw, dict):
+        return None, "invalid_record"
     if source == "Jobicy":
         keys = ("jobTitle", "companyName", "jobGeo", "jobIndustry",
                 "pubDate", "jobDescription", "jobType")
         max_age = JOBICY_MAX_AGE
-    else:
+    elif source == "Remotive":
         keys = ("title", "company_name", "candidate_required_location", "category",
                 "publication_date", "description", "job_type")
         max_age = MAX_AGE
+    elif source == "Himalayas":
+        keys = ("title", "companyName", "locationRestrictions", "categories",
+                "pubDate", "description", "employmentType")
+        max_age = MAX_AGE
+    else:
+        return None, "unknown_source"
     title, company, location, category, published, description, kind = (raw.get(k) for k in keys)
-    title, company, location = clean(title), clean(company), clean(location)
-    geo = eligibility(location)
-    url = safe_source_url(raw.get("url"), source)
+    title, company = clean(title), clean(company)
+    if source == "Himalayas":
+        geo, location, reason = himalayas_location(raw)
+        if reason:
+            return None, reason
+        url = https_application_url(raw.get("applicationLink"))
+        source_id = raw.get("guid")
+        source_url = safe_source_url(source_id, source) or "https://himalayas.app/"
+    else:
+        location = clean(location)
+        geo = eligibility(location)
+        url = safe_source_url(raw.get("url"), source)
+        source_id = raw.get("id")
+        source_url = url
     pub = parse_date(published)
-    source_id = raw.get("id")
     expiry = parse_date(raw.get("expiryDate"))
-    if (not title or not company or not geo or not url
-            or source_id is None or isinstance(source_id, bool)
-            or not isinstance(source_id, (int, str)) or not str(source_id).strip()
-            or pub is None or pub > now or pub <= now - max_age
-            or (raw.get("expiryDate") not in (None, "") and expiry is None)
-            or (expiry is not None and expiry <= now)
-            or BLOCKED_TEXT.search(clean(description, 100000) + " " + title)):
-        return None
+    if (not title or not company or source_id is None or isinstance(source_id, bool)
+            or not isinstance(source_id, (int, str)) or not str(source_id).strip()):
+        return None, "missing_required_fields"
+    if not geo:
+        return None, "location_not_confirmed"
+    if not url:
+        return None, "invalid_listing_url"
+    if pub is None or pub > now or (raw.get("expiryDate") not in (None, "") and expiry is None):
+        return None, "invalid_date"
+    if expiry is not None and expiry <= now:
+        return None, "expired"
+    if pub <= now - max_age:
+        return None, "outside_recent_window"
+    if BLOCKED_TEXT.search(clean(description, 100000) + " " + title):
+        return None, "description_restriction_or_fee"
     if isinstance(category, list):
         category = next((x for x in category if isinstance(x, str) and x.strip()), "")
     if isinstance(kind, list):
@@ -130,7 +189,7 @@ def normalize(raw, source, now):
     job_id = sha256(f"{source}:{source_id}".encode()).hexdigest()[:24]
     item = {
         "id": job_id, "t": title, "c": company, "l": location,
-        "f": clean(category, 100) or "Other", "u": url, "s": source, "d": pub,
+        "f": clean(category, 100) or "Other", "u": url, "s": source, "source_url": source_url, "d": pub,
         "r": True, "lb": False, "g": False, "eligibility": geo,
         "checked_at": now, "expires_at": min(now + FEED_TTL, pub + max_age, expiry or now + FEED_TTL),
         "employment_type": clean(kind, 80).replace("_", " "),
@@ -140,15 +199,20 @@ def normalize(raw, source, now):
     if source == "Remotive":
         salary = clean(raw.get("salary"), 100)
     else:
-        low, high = raw.get("salaryMin"), raw.get("salaryMax")
-        unit = clean(raw.get("salaryCurrency"), 10)
+        low, high = ((raw.get("minSalary"), raw.get("maxSalary")) if source == "Himalayas"
+                     else (raw.get("salaryMin"), raw.get("salaryMax")))
+        unit = clean(raw.get("currency" if source == "Himalayas" else "salaryCurrency"), 10)
         period = clean(raw.get("salaryPeriod"), 20)
         valid = lambda n: isinstance(n, (int, float)) and not isinstance(n, bool) and 0 < n < 10**10
         amounts = [f"{n:,.0f}" for n in (low, high) if valid(n)]
         salary = f"{unit} {' – '.join(dict.fromkeys(amounts))} / {period}" if amounts and unit and period else ""
     if salary:
         item["salary"] = salary
-    return item
+    return item, None
+
+
+def normalize(raw, source, now):
+    return normalize_with_reason(raw, source, now)[0]
 
 
 def fetch_json(url):
@@ -173,7 +237,7 @@ def collect_jobicy(fetch=fetch_json, pause=time.sleep, max_pages=3):
     """Collect a bounded recent sample, following opaque cursors at <=1 req/s."""
     jobs, cursor, seen = [], None, set()
     for page in range(max_pages):
-        params = {"count": 100}
+        params = {"count": 100, "geo": "anywhere"}
         if cursor:
             params["cursor"] = cursor
         if page:
@@ -196,6 +260,20 @@ def collect_remotive(fetch=fetch_json):
     return fetch(REMOTIVE + "?limit=200")["jobs"]
 
 
+def collect_himalayas(fetch=fetch_json, pause=time.sleep, max_pages=3):
+    """Use provider country filtering; pages may be short before the end."""
+    jobs = []
+    for page in range(1, max_pages + 1):
+        if page > 1:
+            pause(2)
+        data = fetch(HIMALAYAS + "?" + urlencode({"country": "LB", "sort": "recent", "page": page}))
+        rows = data["jobs"]
+        if not rows:
+            break
+        jobs.extend(rows)
+    return jobs
+
+
 def identity(job):
     # Conservative cross-source duplicate key. Keep distinct locations rather than
     # assuming two different geographic variants of the same role are identical.
@@ -207,9 +285,15 @@ def build_feed(raw_by_source, now):
     candidates = []
     stats = {}
     for source, rows in raw_by_source.items():
-        accepted = [item for row in rows if (item := normalize(row, source, now))]
+        accepted, rejected = [], Counter()
+        for row in rows:
+            item, reason = normalize_with_reason(row, source, now)
+            if item:
+                accepted.append(item)
+            else:
+                rejected[reason] += 1
         candidates.extend(accepted)
-        stats[source] = {"received": len(rows), "accepted": len(accepted)}
+        stats[source] = {"received": len(rows), "accepted": len(accepted), "rejected": dict(rejected)}
     candidates.sort(key=lambda j: (-j["d"], j["s"], j["id"]))
     jobs, ids, keys, urls = [], set(), {}, set()
     for job in candidates:
@@ -228,17 +312,27 @@ def build_feed(raw_by_source, now):
     }
 
 
-def scan(fetch=fetch_json, pause=time.sleep, max_pages=3, now=None):
+def scan(fetch=fetch_json, pause=time.sleep, max_pages=3, now=None, himalayas_pages=3, sources=SOURCES):
     """Fail closed on any provider failure; do not overwrite a good snapshot."""
     data = {}
-    for name in SOURCES:
+    for name in sources:
         try:
-            data[name] = (collect_jobicy(fetch, pause, max_pages) if name == "Jobicy"
-                          else collect_remotive(fetch))
+            if name == "Jobicy":
+                data[name] = collect_jobicy(fetch, pause, max_pages)
+            elif name == "Remotive":
+                data[name] = collect_remotive(fetch)
+            elif name == "Himalayas":
+                data[name] = collect_himalayas(fetch, pause, himalayas_pages)
+            else:
+                raise IngestionError("Unknown source")
         except (IngestionError, KeyError, TypeError) as exc:
             raise IngestionError(f"{name}: {exc}") from exc
     for source, rows in data.items():
-        required = {"id", "url", "jobTitle", "jobGeo"} if source == "Jobicy" else {"id", "url", "title", "candidate_required_location"}
+        required = {
+            "Jobicy": {"id", "url", "jobTitle", "jobGeo"},
+            "Remotive": {"id", "url", "title", "candidate_required_location"},
+            "Himalayas": {"guid", "applicationLink", "title", "locationRestrictions", "timezoneRestrictions"},
+        }[source]
         if rows and not any(isinstance(row, dict) and required <= row.keys() for row in rows):
             raise IngestionError(f"{source}: unrecognized listing schema")
     return build_feed(data, int(time.time()) if now is None else now)
@@ -264,10 +358,16 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "jobs.json")
     parser.add_argument("--jobicy-pages", type=int, choices=range(1, 6), default=3)
+    parser.add_argument("--himalayas-pages", type=int, choices=range(1, 6), default=3)
+    parser.add_argument("--source", action="append", choices=SOURCES,
+                        help="Scan selected provider(s), only with --dry-run or a separate --output")
     parser.add_argument("--dry-run", action="store_true", help="Fetch and report without writing a file")
     args = parser.parse_args(argv)
+    if args.source and not args.dry_run and args.output.resolve() == (ROOT / "jobs.json").resolve():
+        parser.error("Partial-source scans require --dry-run or a separate --output")
     try:
-        feed = scan(max_pages=args.jobicy_pages)
+        feed = scan(max_pages=args.jobicy_pages, himalayas_pages=args.himalayas_pages,
+                    sources=tuple(dict.fromkeys(args.source)) if args.source else SOURCES)
         if not args.dry_run:
             atomic_write(feed, args.output)
         print(json.dumps({k: v for k, v in feed.items() if k != "jobs"}, indent=2))

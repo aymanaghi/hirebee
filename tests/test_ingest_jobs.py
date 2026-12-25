@@ -35,6 +35,20 @@ def remotive(**overrides):
     return data
 
 
+def himalayas(**overrides):
+    data = {
+        "guid": "https://himalayas.app/companies/fixture/jobs/engineer",
+        "applicationLink": "https://example.com/apply/fixture-engineer",
+        "title": "Fixture Platform Engineer", "companyName": "Fixture Company",
+        "locationRestrictions": [], "timezoneRestrictions": [], "categories": ["Engineering"],
+        "pubDate": NOW - 3600, "expiryDate": NOW + 10000,
+        "description": "<p>Example job description</p>", "employmentType": "Full Time",
+        "minSalary": 40000, "maxSalary": 50000, "currency": "USD", "salaryPeriod": "annual",
+    }
+    data.update(overrides)
+    return data
+
+
 class NormalizationTests(unittest.TestCase):
     def test_jobicy(self):
         item = ingest.normalize(jobicy(), "Jobicy", NOW)
@@ -76,6 +90,25 @@ class NormalizationTests(unittest.TestCase):
         self.assertEqual(item["t"], "QA & testing")
         self.assertNotIn("salary", item)
 
+    def test_himalayas_country_and_timezone(self):
+        item = ingest.normalize(himalayas(), "Himalayas", NOW)
+        self.assertEqual(item["eligibility"], "worldwide")
+        self.assertEqual(item["source_url"], himalayas()["guid"])
+        self.assertEqual(item["u"], himalayas()["applicationLink"])
+        self.assertEqual(item["salary"], "USD 40,000 – 50,000 / annual")
+        for locations, zones in ((["Lebanon", "Germany"], [2]), ([], ["UTC+02:00"])):
+            job = ingest.normalize(himalayas(locationRestrictions=locations, timezoneRestrictions=zones), "Himalayas", NOW)
+            self.assertEqual(job["eligibility"], "lebanon")
+
+    def test_himalayas_rejects_unknown_country_timezone_and_link(self):
+        for row in (himalayas(locationRestrictions=["United States"]), himalayas(timezoneRestrictions=[-5]),
+                    himalayas(locationRestrictions=None), himalayas(timezoneRestrictions=None),
+                    himalayas(applicationLink="javascript:alert(1)")):
+            self.assertIsNone(ingest.normalize(row, "Himalayas", NOW))
+
+    def test_lebanon_requirement_and_no_application_fee_are_not_contradictions(self):
+        self.assertIsNotNone(ingest.normalize(jobicy(jobDescription="Candidates must be based in Lebanon. No application fee."), "Jobicy", NOW))
+
     def test_iso_timestamp(self):
         self.assertEqual(ingest.parse_date("2026-01-01T00:00:00Z"),
                          ingest.parse_date("2026-01-01T02:00:00+02:00"))
@@ -106,11 +139,31 @@ class ScanTests(unittest.TestCase):
             if len(urls) == 2:
                 return {"jobs": [], "hasMore": False, "nextCursor": None}
             return {"jobs": [remotive()]}
-        feed = ingest.scan(fetch=fetch, pause=delays.append, now=NOW)
+        feed = ingest.scan(fetch=fetch, pause=delays.append, now=NOW, sources=("Jobicy", "Remotive"))
         self.assertEqual(feed["count"], 2)
         self.assertEqual(delays, [1.1])
+        self.assertIn("geo=anywhere", urls[0])
+        self.assertIn("geo=anywhere", urls[1])
         self.assertIn("cursor=abc+%2F%3F", urls[1])
         self.assertEqual(urls[2], ingest.REMOTIVE + "?limit=200")
+
+    def test_himalayas_targeted_page_walk_and_rejection_diagnostics(self):
+        urls, delays = [], []
+        def fetch(url):
+            urls.append(url)
+            if len(urls) == 1:
+                return {"jobs": [himalayas(), himalayas(guid="unknown", locationRestrictions=["Canada"])]}
+            return {"jobs": []}
+        feed = ingest.scan(fetch=fetch, pause=delays.append, now=NOW, sources=("Himalayas",))
+        self.assertEqual(feed["count"], 1)
+        self.assertEqual(feed["scan"]["Himalayas"]["rejected"], {"location_not_confirmed": 1})
+        self.assertIn("country=LB", urls[0])
+        self.assertIn("page=2", urls[1])
+        self.assertEqual(delays, [2])
+
+    def test_rejection_reasons_tally(self):
+        feed = ingest.build_feed({"Jobicy": [jobicy(), jobicy(jobGeo="US"), jobicy(expiryDate=NOW)]}, NOW)
+        self.assertEqual(feed["scan"]["Jobicy"]["rejected"], {"location_not_confirmed": 1, "expired": 1})
 
     def test_cursor_cap(self):
         urls = []
